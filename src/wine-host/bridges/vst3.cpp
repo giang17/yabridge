@@ -1749,8 +1749,14 @@ size_t Vst3Bridge::register_object_instance(
                 overload{
                     [&](YaAudioProcessor::SetBusArrangements& request)
                         -> YaAudioProcessor::SetBusArrangements::Response {
-                        return main_context_
-                            .run_in_context([&]() -> tresult {
+                        // NOTE: Like `IComponent::setActive()` below, hosts
+                        //       call this and the other setup functions while
+                        //       restarting the plugin. The GUI thread may be
+                        //       waiting for `IPlugFrame::resizeView()` then,
+                        //       and the host can only answer that when this
+                        //       function has returned.
+                        return do_mutual_recursion_on_gui_thread(
+                            [&]() -> tresult {
                                 const auto& [instance, _] =
                                     get_instance(request.instance_id);
 
@@ -1770,8 +1776,7 @@ size_t Vst3Bridge::register_object_instance(
                                             ? request.outputs.data()
                                             : &empty_arrangement,
                                         request.num_outs);
-                            })
-                            .get();
+                            });
                     },
                     [&](YaAudioProcessor::GetBusArrangement& request)
                         -> YaAudioProcessor::GetBusArrangement::Response {
@@ -1816,12 +1821,11 @@ size_t Vst3Bridge::register_object_instance(
                         // buffers.
                         instance.process_setup = request.setup;
 
-                        return main_context_
-                            .run_in_context([&]() -> tresult {
+                        return do_mutual_recursion_on_gui_thread(
+                            [&]() -> tresult {
                                 return instance.interfaces.audio_processor
                                     ->setupProcessing(request.setup);
-                            })
-                            .get();
+                            });
                     },
                     [&](const YaAudioProcessor::SetProcessing& request)
                         -> YaAudioProcessor::SetProcessing::Response {
@@ -1920,15 +1924,14 @@ size_t Vst3Bridge::register_object_instance(
                     },
                     [&](const YaComponent::SetIoMode& request)
                         -> YaComponent::SetIoMode::Response {
-                        return main_context_
-                            .run_in_context([&]() -> tresult {
+                        return do_mutual_recursion_on_gui_thread(
+                            [&]() -> tresult {
                                 const auto& [instance, _] =
                                     get_instance(request.instance_id);
 
                                 return instance.interfaces.component->setIoMode(
                                     request.mode);
-                            })
-                            .get();
+                            });
                     },
                     [&](const YaComponent::GetBusCount& request)
                         -> YaComponent::GetBusCount::Response {
@@ -1966,16 +1969,15 @@ size_t Vst3Bridge::register_object_instance(
                     },
                     [&](const YaComponent::ActivateBus& request)
                         -> YaComponent::ActivateBus::Response {
-                        return main_context_
-                            .run_in_context([&]() -> tresult {
+                        return do_mutual_recursion_on_gui_thread(
+                            [&]() -> tresult {
                                 const auto& [instance, _] =
                                     get_instance(request.instance_id);
 
                                 return instance.interfaces.component
                                     ->activateBus(request.type, request.dir,
                                                   request.index, request.state);
-                            })
-                            .get();
+                            });
                     },
                     [&](const YaComponent::SetActive& request)
                         -> YaComponent::SetActive::Response {

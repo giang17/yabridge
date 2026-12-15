@@ -48,6 +48,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   the host responded to such a callback by calling the plugin again.
 - Fixed a crash when a CLAP plugin unregisters a timer from within that timer's
   callback.
+- Fixed VST3 plugins potentially freezing the host when the plugin resizes its
+  editor while the host is setting up, closing, or restoring the state of that
+  same plugin.
 - Fixed an issue where **REAPER** could crash with a `BadWindow` X11 error when
   quickly switching between plugin editors
   ([#531](https://github.com/robbert-vdh/yabridge/pull/531)) This was easy to
