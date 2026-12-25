@@ -22,8 +22,19 @@ config_header = configure_file(
 #       building from a tarball that's been extracted inside of a  git
 #       directory, like when building the `yabridge` AUR package. In that case
 #       `vcs_tag()` should always fall back to the Meson project version.
+#       The source tarballs of the fork's releases bring the version in
+#       `.tarball-version` (see `package/package.sh`), because the project
+#       version is that of upstream.
+fallback_version = meson.project_version()
+if import('fs').is_file(meson.project_source_root() / '.tarball-version')
+  fallback_version = run_command(
+    'cat', meson.project_source_root() / '.tarball-version',
+    check : true,
+  ).stdout().strip()
+endif
 version_header = vcs_tag(
   command : ['git', '--git-dir=' + (meson.project_source_root() / '.git'), 'describe', '--always'],
+  fallback : fallback_version,
   input : 'version.h.in',
   output : 'version.h',
   replace_string : '@VCS_VERSION@'

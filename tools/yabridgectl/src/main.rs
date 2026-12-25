@@ -55,6 +55,8 @@ fn main() -> Result<()> {
     let blacklist_entries: HashSet<PathBuf> = config.blacklist.iter().cloned().collect();
 
     let matches = command!()
+        // Set when building a release of the fork, see `package/package.sh`
+        .version(option_env!("YABRIDGE_VERSION").unwrap_or(env!("CARGO_PKG_VERSION")))
         .subcommand_required(true)
         .arg_required_else_help(true)
         .subcommand(
