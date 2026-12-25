@@ -10,13 +10,15 @@ upstream's builds, which do not contain these changes.
 
 ## What is different
 
-All changes are in the VST3 bridge.
+The changes are in the VST3 and CLAP bridges.
 
 | Change | What it is for |
 |---|---|
-| `IConnectionPoint::connect()`, `setComponentState()`, `setComponentHandler()` and `setHostContext()` of the plugin run on its GUI thread | Serum 2: the on-screen keyboard did not show notes, and visualisations were frozen or slow |
-| `restartComponent()` is passed to the host on the thread whose call into the plugin is still waiting ([upstream pull request 551](https://github.com/robbert-vdh/yabridge/pull/551)) | Bitwig Studio: bx_boom V3 froze when switching between its A/B/C/D slots |
-| The same for a `restartComponent()` from within `setComponentState()`, suggested by khughitt | Bitwig Studio: a new change was recorded after every undo with plugins that do this |
+| VST3: `IConnectionPoint::connect()`, `setComponentState()`, `setComponentHandler()` and `setHostContext()` of the plugin run on its GUI thread | Serum 2: the on-screen keyboard did not show notes, and visualisations were frozen or slow |
+| VST3: `restartComponent()` is passed to the host on the thread whose call into the plugin is still waiting ([upstream pull request 551](https://github.com/robbert-vdh/yabridge/pull/551)) | Bitwig Studio: bx_boom V3 froze when switching between its A/B/C/D slots |
+| VST3: the same for a `restartComponent()` from within `setComponentState()`, suggested by khughitt | Bitwig Studio: a new change was recorded after every undo with plugins that do this |
+| CLAP: the host's calls into the plugin and the plugin's callbacks are handled while the other side is waiting | REAPER: Surge XT and Dexed froze while being inserted with their editors open |
+| CLAP: a plugin may unregister a timer from within `on_timer()` | REAPER: the plugin host ended with u-he Filterscape |
 
 [All differences as a diff](https://github.com/robbert-vdh/yabridge/compare/master...giang17:yabridge:master)
 
