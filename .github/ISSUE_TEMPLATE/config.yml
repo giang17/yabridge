@@ -1,5 +1,5 @@
-blank_issues_enabled: false
+blank_issues_enabled: true
 contact_links:
-  - name: Discord
-    about: Support and announcements for yabridge as well as general discussion about plugins and Wine
-    url: https://discord.gg/pyNeweqadf
+  - name: Upstream yabridge
+    about: For problems that also occur with an upstream build
+    url: https://github.com/robbert-vdh/yabridge/issues
