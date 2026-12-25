@@ -10,7 +10,8 @@ upstream's builds, which do not contain these changes.
 
 ## What is different
 
-The changes are in the VST3 and CLAP bridges.
+The changes to the bridges are in those for VST3 and CLAP. yabridgectl names the version of the fork,
+and its messages link to this repository.
 
 | Change | What it is for |
 |---|---|
@@ -24,12 +25,48 @@ The changes are in the VST3 and CLAP bridges.
 
 ## Getting it
 
-There are no releases of this fork yet. The
-[automated builds](https://github.com/giang17/yabridge/actions/workflows/build.yml) have archives of
-yabridge and yabridgectl for each push; downloading them needs a GitHub account. How to install
-them is described under
-[Installing a development build](../README.md#installing-a-development-build); the download links
-there lead to upstream's builds.
+The [releases](https://github.com/giang17/yabridge/releases) have a package for x86_64 with
+everything in it: the libraries, the plugin hosts for 64-bit and 32-bit plugins, and yabridgectl.
+It needs glibc 2.30 or newer (Ubuntu 20.04, Debian 11) and Wine.
+
+```shell
+tar -xf yabridge-5.1.1-giang17.1-x86_64.tar.xz
+./yabridge-5.1.1-giang17.1-x86_64/install.sh
+```
+
+`install.sh` puts it into `~/.local/share/yabridge`, where yabridge and yabridgectl look for it. Run
+it as the user who runs the DAW, without sudo.
+
+- A yabridge that is already there is saved, and `install.sh --restore` brings it back.
+- If yabridge is installed as a package of the distribution, the script stops and says how to remove
+  it: that one would be used instead.
+- It shows which Wine yabridge will run, and whether that Wine can run 32-bit plugins. They need a
+  Wine with a 32-bit Unix part (`i386-unix`), such as WineHQ's packages.
+- The plugin directories are left alone. Run `~/.local/share/yabridge/yabridgectl sync` afterwards, or
+  start the script with `--sync`. How to set up plugins for the first time is described under
+  [Usage](../README.md#usage), from step 2 on.
+- `--dry-run` shows what would be done, `--uninstall` removes it again.
+
+### With a Wine that is not in `PATH`
+
+yabridge runs the program named by `WINELOADER`, otherwise `wine` from `PATH`. The variable has to be
+set for the DAW and for yabridgectl. With a
+[build of giang17/wine](https://github.com/giang17/wine/releases) that was unpacked in `/opt`:
+
+```shell
+export WINELOADER=/opt/wine-d2d1-dcomp-<version>/bin/wine
+~/.local/share/yabridge/yabridgectl sync
+reaper
+```
+
+yabridge uses the Wine prefix a plugin is installed in. Use the same Wine to install the plugins:
+another version updates the prefix when it is started there. The builds of giang17/wine have no 32-bit
+Unix part, so only 64-bit plugins work with them.
+
+### Building
+
+The source tarball of a release has all dependencies in it and builds without network access, see
+[Building](../README.md#building). `package/package.sh` makes the package.
 
 ## Reporting problems
 
