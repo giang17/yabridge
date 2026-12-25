@@ -1,0 +1,179 @@
+# release.yml -- binary package of the fork giang17/yabridge.
+#
+# Builds the source and the binary tarball of one version tag with package/package.sh, installs
+# the binary one with its install.sh on Ubuntu (WineHQ's packages), Fedora and Arch (their own
+# Wine packages), streams through a test plugin with it and, only when asked, attaches the files
+# to the GitHub release of the tag with a build provenance attestation. It runs only on request
+# (workflow_dispatch). The files of a release are not uploaded by hand. build.yml is upstream's.
+#
+# The build container is the one of build.yml, in which upstream builds its releases, pinned by
+# digest: Ubuntu 20.04 with GCC 10 and WineHQ's Wine 8.1. The tarball needs glibc 2.30 for that
+# reason (package.sh prints it), and a plugin host built with Wine 8.1 runs with later versions of
+# Wine; the test job shows that for those it installs. Should the image disappear: it is
+# ubuntu:20.04 with gcc-10 and g++-10 (multilib), libdbus-1-dev, libxcb1-dev for amd64 and i386,
+# Meson and Ninja from pip, and winehq-devel 8.1~focal-1 with wine-devel-dev from dl.winehq.org.
+#
+# Actions are pinned to full commit SHAs, the release in the comment. To update:
+# gh api repos/<action>/releases/latest, then gh api repos/<action>/commits/<tag> --jq .sha.
+
+name: Release package
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Version tag (5.1.1-giang17.1) to build; any commit for a test run (empty = branch head)
+        required: false
+        default: ''
+      publish:
+        description: Attach the files to the release of that tag (otherwise build and test only)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: release-package
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: robbert/docker-yabridge@sha256:d0c61686cea44fb1c00b9d02e5ef7698aacfff1e8f4babee6cad1a8f59d3f4c0   # focal
+    timeout-minutes: 30
+    outputs:
+      tag: ${{ steps.ref.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+        with:
+          fetch-depth: 0                    # git describe needs the version tags
+
+      - name: Resolve the version
+        id: ref
+        env:
+          INPUT_REF: ${{ inputs.ref }}
+          PUBLISH: ${{ inputs.publish }}
+        run: |
+          set -eu
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          commit=$(git rev-parse --verify "${INPUT_REF:-HEAD}^{commit}")
+          # Without --tags: a lightweight tag would not be in the version string
+          tag=$(git describe --exact-match --match '*-giang17.*' "$commit" 2>/dev/null || true)
+          if [ "$PUBLISH" = true ]; then
+            [ -n "$tag" ] || { echo "::error::publishing needs an annotated tag <version>-giang17.<n>, $commit has none"; exit 1; }
+            git merge-base --is-ancestor "$commit" origin/master \
+              || { echo "::error::$tag is not on master"; exit 1; }
+            git show "$commit:package/CHANGELOG.md" | grep -qF "## [$tag]" \
+              || { echo "::error::package/CHANGELOG.md has no entry for $tag"; exit 1; }
+          fi
+          { echo "commit=$commit"; echo "tag=$tag"; } >> "$GITHUB_OUTPUT"
+
+      - name: Install Rust
+        run: package/build-env.sh
+
+      - name: Build the tarballs
+        env:
+          COMMIT: ${{ steps.ref.outputs.commit }}
+        run: package/package.sh "$COMMIT"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9   # v7.0.2
+        with:
+          name: package
+          compression-level: 0              # the archives are compressed already
+          path: dist/
+          retention-days: 14
+
+  test:
+    needs: build
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ['ubuntu:22.04', 'ubuntu:24.04', 'fedora:latest', 'archlinux:latest']
+        wine: ['']
+        include:
+          - image: ubuntu:24.04
+            wine: devel                     # WineHQ's development version
+    # Docker's seccomp profile on the runners answers the socket call of 32-bit processes with
+    # ENOSYS (seen on 25.12.2026 in giang17/wineasio). The 32-bit part of WineHQ's Wine then
+    # cannot reach its wineserver and creates no prefix.
+    container:
+      image: ${{ matrix.image }}
+      options: --security-opt seccomp=unconfined
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333   # v8.0.2
+        with:
+          name: package
+          path: dist
+
+      - name: Install Wine and the compilers
+        env:
+          WINE_BRANCH: ${{ matrix.wine }}
+        run: tests/package/setup.sh
+
+      # As a normal user, the way install.sh is meant to be run.
+      - name: Install, load plugins, restore, uninstall
+        run: |
+          set -eu
+          (cd dist && sha256sum -c SHA256SUMS.txt)
+          cp -r tests dist /home/tester/
+          chown -R tester: /home/tester
+          su - tester -c './tests/package/run.sh dist/yabridge-*-x86_64.tar.xz dist/yabridge-*-source.tar.xz'
+
+  release:
+    needs: [build, test]
+    if: >-
+      inputs.publish &&
+      github.ref == 'refs/heads/master' &&
+      github.repository == 'giang17/yabridge'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333   # v8.0.2
+        with:
+          name: package
+          path: dist
+
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8   # v4.2.2
+        with:
+          subject-path: dist/*.tar.xz
+
+      # A release that already exists keeps its text and gets the files. A new one starts with
+      # the entry of its version in package/CHANGELOG.md.
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.build.outputs.tag }}
+        run: |
+          set -eu
+          name=yabridge-$TAG
+          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            tar -xOf "dist/$name-x86_64.tar.xz" "$name-x86_64/CHANGELOG-giang17.md" > changelog.md
+            {
+              awk -v v="[$TAG]" '/^## /{f = index($0, v) > 0; next} f' changelog.md | sed '/./,$!d'
+              echo "**Install** (x86_64, as the user who runs the DAW, without sudo)"
+              echo '```'
+              echo "tar -xf $name-x86_64.tar.xz"
+              echo "./$name-x86_64/install.sh"
+              echo '```'
+              echo
+              echo "**Verify**"
+              echo '```'
+              echo "sha256sum -c --ignore-missing SHA256SUMS.txt"
+              echo "gh attestation verify $name-x86_64.tar.xz -R $GITHUB_REPOSITORY"
+              echo '```'
+            } > notes.md
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --latest --title "yabridge $TAG" --notes-file notes.md
+          fi
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" dist/*.tar.xz dist/SHA256SUMS.txt
