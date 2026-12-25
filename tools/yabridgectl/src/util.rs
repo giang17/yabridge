@@ -299,7 +299,7 @@ pub fn verify_path_setup() -> Result<bool> {
                              '{}', skipping the PATH environment variable check. Feel free to open a \
                              feature request in order to get yabridgectl to support your shell.\n\
                              \n\
-                             https://github.com/robbert-vdh/yabridge/issues",
+                             https://github.com/giang17/yabridge/issues",
                             shell.bright_white(),
                         ))
                     );
@@ -321,10 +321,10 @@ pub fn verify_path_setup() -> Result<bool> {
                         wrap(&format!(
                             "Warning: '{}' is not present in either '{}' your login shell's \
                              search path. You may not have extracted yabridge's files to the correct location. \
-                             See the readme's usage section for more details. Rerun this command to verify \
+                             See the readme for more details. Rerun this command to verify \
                              that the variable has been set correctly.\n\
                              \n\
-                             https://github.com/robbert-vdh/yabridge#usage",
+                             https://github.com/giang17/yabridge#getting-it",
                             "yabridge-host.exe".bright_white(),
                             // We could grab the actual `$XDG_DATA_HOME` location here but most
                             // people will not have set that environment variable and this looks a
@@ -468,7 +468,7 @@ pub fn verify_wine_setup(config: &mut Config) -> Result<()> {
                  version is '{wine_version}'. \
                  See the link below for instructions on how to upgrade your installation of Wine.\n\
                  \n\
-                 https://github.com/robbert-vdh/yabridge#troubleshooting-common-issues",
+                 https://github.com/giang17/yabridge/blob/master/README.md#troubleshooting-common-issues",
                 yabridge_host = "yabridge-host.exe".bright_white(),
                 error = last_error.unwrap_or("<no_output>").bright_white(),
                 wine_version = wine_version
