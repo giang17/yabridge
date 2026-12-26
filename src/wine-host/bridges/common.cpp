@@ -73,6 +73,14 @@ void HostBridge::handle_events() noexcept {
     }
 }
 
+void HostBridge::log_editor_error(const std::exception& error) {
+    std::cerr << "ERROR: Could not open the plugin's editor:" << std::endl;
+    std::cerr << "       " << error.what() << std::endl;
+    std::cerr << "       If Wine has been updated while plugins were running,"
+              << std::endl;
+    std::cerr << "       then close them and run 'wineserver -k'." << std::endl;
+}
+
 void HostBridge::shutdown_if_dangling() {
     // If the parent process has exited and this plugin bridge instance is
     // outliving the process it's supposed to be connected to (because in some

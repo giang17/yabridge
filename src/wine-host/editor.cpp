@@ -361,6 +361,13 @@ Editor::Editor(MainContext& main_context,
         return "DEBUG: wine_window: " + std::to_string(wine_window_);
     });
 
+    // Without this window everything below would fail with a less helpful X11
+    // error. This happens when Wine could not load its graphics driver.
+    if (wine_window_ == XCB_WINDOW_NONE) {
+        throw std::runtime_error(
+            "Wine did not create an X11 window for the plugin's editor");
+    }
+
     // Used for input focus grabbing to only grab focus when the window is
     // active. In case the atom does not exist or the WM does not support this
     // hint, we'll print a warning and fall back to grabbing focus when the user

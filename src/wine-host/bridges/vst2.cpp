@@ -741,11 +741,19 @@ intptr_t Vst2Bridge::dispatch_wrapper(AEffect* plugin,
             // the Wine window
             const auto x11_handle = reinterpret_cast<size_t>(data);
 
-            Editor& editor_instance = editor_.emplace(
-                main_context_, config_, generic_logger_, x11_handle,
-                [plugin = plugin_]() {
-                    plugin->dispatcher(plugin, effEditIdle, 0, 0, nullptr, 0.0);
-                });
+            // If this fails then the host should be able to go on without the
+            // editor
+            try {
+                editor_.emplace(main_context_, config_, generic_logger_,
+                                x11_handle, [plugin = plugin_]() {
+                                    plugin->dispatcher(plugin, effEditIdle, 0,
+                                                       0, nullptr, 0.0);
+                                });
+            } catch (const std::runtime_error& error) {
+                log_editor_error(error);
+                return 0;
+            }
+            Editor& editor_instance = *editor_;
 
             const intptr_t result =
                 plugin->dispatcher(plugin, opcode, index, value,

@@ -610,13 +610,19 @@ void ClapBridge::run() {
                     [&, plugin = instance.plugin.get(),
                      gui = instance.extensions.gui,
                      &editor = instance.editor]() {
-                        Editor& editor_instance =
+                        // If this fails then the host should be able to go on
+                        // without the editor
+                        try {
                             editor.emplace(main_context_, config_,
                                            generic_logger_, request.x11_window);
+                        } catch (const std::runtime_error& error) {
+                            log_editor_error(error);
+                            return false;
+                        }
 
                         const clap_window_t window{
                             .api = CLAP_WINDOW_API_WIN32,
-                            .win32 = editor_instance.win32_handle()};
+                            .win32 = editor->win32_handle()};
                         const bool result = gui->set_parent(plugin, &window);
 
                         // Set the window's initial size according to what the

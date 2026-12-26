@@ -117,6 +117,15 @@ class HostBridge {
     virtual void close_sockets() = 0;
 
     /**
+     * Tell the user that the editor could not be opened. Used when the
+     * constructor of `Editor` throws, after which the plugin goes on without an
+     * editor.
+     *
+     * @see Editor
+     */
+    void log_editor_error(const std::exception& error);
+
+    /**
      * A logger, just like we have on the plugin side. This is normally not
      * needed because we can just print to STDERR, but this way we can
      * conditionally hide output based on the verbosity level.

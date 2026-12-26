@@ -906,12 +906,21 @@ void Vst3Bridge::run() {
                             }
                         };
 
-                        Editor& editor_instance = instance.editor.emplace(
-                            main_context_, config_, generic_logger_, x11_handle,
-                            std::move(resize_watchdog), initial_size);
+                        // If this fails then the host should be able to go on
+                        // without the editor
+                        try {
+                            instance.editor.emplace(
+                                main_context_, config_, generic_logger_,
+                                x11_handle, std::move(resize_watchdog),
+                                initial_size);
+                        } catch (const std::runtime_error& error) {
+                            log_editor_error(error);
+                            return Steinberg::kResultFalse;
+                        }
+
                         const tresult result =
                             instance.plug_view_instance->plug_view->attached(
-                                editor_instance.win32_handle(), type.c_str());
+                                instance.editor->win32_handle(), type.c_str());
 
                         // Set the window's initial size according to what the
                         // plugin reports. Otherwise get rid of the editor again
