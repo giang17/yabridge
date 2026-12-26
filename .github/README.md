@@ -23,6 +23,7 @@ and its messages link to this repository.
 | CLAP: a plugin may unregister a timer from within `on_timer()` (same pull request) | REAPER: the plugin host ended with u-he Filterscape |
 | VST2, VST3 and CLAP: the host is told when an editor cannot be opened ([upstream issue 552](https://github.com/robbert-vdh/yabridge/issues/552)) | The plugin host and the DAW ended when Wine had no X11 window for the editor |
 | The 64-bit plugin host is built with `-maccumulate-outgoing-args` ([upstream issue 547](https://github.com/robbert-vdh/yabridge/issues/547)) | Kilohearts VST3 plugins crashed or hung while loading when yabridge was built with `-march=x86-64-v3` |
+| The threads for calls that the other side may answer with calls of its own are reused ([upstream issue 523](https://github.com/robbert-vdh/yabridge/issues/523)) | VST3: 1500 `performEdit()` calls in a row took 236 ms and now take about 30 ms. Omnisphere 3 was reported to freeze for about 10 seconds when a patch is selected |
 
 [All differences as a diff](https://github.com/robbert-vdh/yabridge/compare/master...giang17:yabridge:master)
 
