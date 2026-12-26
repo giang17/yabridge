@@ -93,6 +93,10 @@ install -m 755 "$tree"/build/libyabridge{,-chainloader}-{clap,vst2,vst3}.so \
                "$tree"/build/yabridge-host{,-32}.exe{,.so} "$tree/target/release/yabridgectl" "$pkg/yabridge/"
 strip "$pkg"/yabridge/*.so "$pkg/yabridge/yabridgectl"
 
+# Wrong code from GCC around calls into the plugin, see wine_64bit_compiler_options in meson.build
+python3 "$tree/package/msabi-stack-scan.py" "$pkg/yabridge/yabridge-host.exe.so" \
+    || { echo "package.sh: yabridge-host.exe.so has miscompiled calls into the plugin" >&2; exit 1; }
+
 # Everything has to carry the version of this package
 for f in "$pkg"/yabridge/libyabridge-{clap,vst2,vst3}.so "$pkg"/yabridge/yabridge-host{,-32}.exe.so; do
     grep -qaF "$version" "$f" || { echo "package.sh: ${f##*/} is not version $version" >&2; exit 1; }

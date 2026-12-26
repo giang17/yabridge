@@ -4,6 +4,38 @@ The first paragraph of an entry is what the GitHub feed shows of the release tex
 characters). What upstream changed is described in the `CHANGELOG.md` of the root directory.
 `.github/workflows/release.yml` takes the text of a new release from here.
 
+## [5.1.1-giang17.2]
+
+REAPER no longer hangs with u-he Diva (VST3), a DAW goes on when an editor cannot be opened, and
+1500 parameter changes in a row take about 30 ms instead of 236.
+
+Install and verify: at the end.
+
+**Changes since 5.1.1-giang17.1**
+
+- VST3: calls of the host such as `activateBus()`, and closing the editor, are handled while the
+  plugin is asking for a new editor size (upstream pull request 548 by shrippen, with an added null
+  pointer check). REAPER hung when u-he Diva was inserted together with other plugins, and when its
+  editor was closed right after opening.
+- VST2, VST3 and CLAP: the host is told when an editor cannot be opened, and the reason is logged.
+  Without an X11 window from Wine the plugin host ended, and REAPER with it (upstream issue 552).
+- The threads for calls that the other side may answer with calls of its own are reused. A test
+  plugin needed 236 ms for 1500 `performEdit()` calls in REAPER and now needs about 30 ms. Omnisphere 3
+  was reported to freeze for about 10 seconds when a patch is selected (upstream issue 523); it was not
+  tested with this change.
+- For builds from source: the 64-bit plugin host is built with `-maccumulate-outgoing-args`. With
+  `-march=x86-64-v3` GCC 13 generated wrong code, and Kilohearts VST3 plugins crashed or hung while
+  loading (upstream issue 547). The package of 5.1.1-giang17.1 is not affected.
+
+**Known problems, not solved by these changes**
+
+- u-he Filterscape and ACE can end or stand still in REAPER when their editor is opened; seen on a
+  virtual display without a GPU.
+- u-he Diva can end its plugin host when several DAWs load it at the same time.
+
+The package is installed as before and has the same requirements, see the entry of 5.1.1-giang17.1 and
+the [start page](https://github.com/giang17/yabridge#getting-it).
+
 ## [5.1.1-giang17.1]
 
 Mouse clicks in plugin windows work with Wine 9.22 and later. bx_boom V3 no longer freezes in Bitwig
