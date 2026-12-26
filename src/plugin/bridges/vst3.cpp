@@ -344,6 +344,12 @@ Vst3PluginBridge::Vst3PluginBridge(const ghc::filesystem::path& plugin_path)
                     // REAPER requires this to be run from its provided event
                     // loop or else it will likely segfault at some point
                     return plug_view->run_gui_task([&]() -> tresult {
+                        // The host may have called `IPlugView::setFrame()` with
+                        // a null pointer while this function was still queued
+                        if (!plug_view->plug_frame_) {
+                            return Steinberg::kResultFalse;
+                        }
+
                         return plug_view->plug_frame_->resizeView(
                             plug_view, &request.new_size);
                     });
