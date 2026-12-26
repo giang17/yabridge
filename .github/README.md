@@ -10,7 +10,7 @@ upstream's builds, which do not contain these changes.
 
 ## What is different
 
-The changes to the bridges are in those for VST3 and CLAP. yabridgectl names the version of the fork,
+The changes to the bridges are in those for VST2, VST3 and CLAP. yabridgectl names the version of the fork,
 and its messages link to this repository.
 
 | Change | What it is for |
@@ -21,6 +21,8 @@ and its messages link to this repository.
 | VST3: the host's setup calls, such as `activateBus()`, and closing the editor no longer wait for a plugin that is asking for a new editor size ([upstream pull request 548](https://github.com/robbert-vdh/yabridge/pull/548) by shrippen, with an added null pointer check) | REAPER: froze when u-he Diva was inserted together with other plugins, or when its editor was closed right after opening |
 | CLAP: the host's calls into the plugin and the plugin's callbacks are handled while the other side is waiting ([upstream pull request 554](https://github.com/robbert-vdh/yabridge/pull/554)) | Bitwig Studio and REAPER: Dexed and u-he Filterscape often froze while being inserted with their editors open, Dexed also while the project was being saved |
 | CLAP: a plugin may unregister a timer from within `on_timer()` (same pull request) | REAPER: the plugin host ended with u-he Filterscape |
+| VST2, VST3 and CLAP: the host is told when an editor cannot be opened ([upstream issue 552](https://github.com/robbert-vdh/yabridge/issues/552)) | The plugin host and the DAW ended when Wine had no X11 window for the editor |
+| The 64-bit plugin host is built with `-maccumulate-outgoing-args` ([upstream issue 547](https://github.com/robbert-vdh/yabridge/issues/547)) | Kilohearts VST3 plugins crashed or hung while loading when yabridge was built with `-march=x86-64-v3` |
 
 [All differences as a diff](https://github.com/robbert-vdh/yabridge/compare/master...giang17:yabridge:master)
 
