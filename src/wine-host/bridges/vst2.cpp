@@ -726,7 +726,20 @@ intptr_t Vst2Bridge::dispatch_wrapper(AEffect* plugin,
     // we're running with realtime scheduling) and some might be called on the
     // main thread using `main_context.run_in_context()` (where we don't use
     // realtime scheduling).
+
+    // `plugin` no longer exists at this point
+    if (is_closed_) {
+        return 0;
+    }
+
     switch (opcode) {
+        case effClose: {
+            const intptr_t return_value =
+                plugin->dispatcher(plugin, opcode, index, value, data, option);
+            is_closed_ = true;
+
+            return return_value;
+        } break;
         case effSetBlockSize: {
             // Used to initialize the shared audio buffers when handling
             // `effMainsChanged` in `Vst2Bridge::run()`

@@ -18,6 +18,7 @@
 
 #include "../use-linux-asio.h"
 
+#include <atomic>
 #include <vestige/aeffectx.h>
 #include <windows.h>
 
@@ -157,6 +158,14 @@ class Vst2Bridge : public HostBridge {
      * with `kVstProcessPrecision64` before the call to `effMainsChanged()`.
      */
     bool double_precision_ = false;
+
+    /**
+     * Set once the plugin has handled `effClose()`. The plugin has freed its
+     * `AEffect` object by then, but a request the host has sent from another
+     * thread may still be waiting for its turn. REAPER constantly polls plugins
+     * using `effVendorSpecific()`, so this happens when removing a plugin.
+     */
+    std::atomic_bool is_closed_ = false;
 
     /**
      * We'll store the last transport information obtained from the host as a
