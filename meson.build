@@ -97,7 +97,19 @@ wine_compiler_options = [
 #       reasons, but MSVC++ does. We need to force this same alignment to be
 #       ABI-compatible with 32-bit binaries created with MSVC++ on Windows.
 wine_32bit_compiler_options = wine_compiler_options + ['-m32', '-malign-double']
-wine_64bit_compiler_options = wine_compiler_options + ['-m64']
+# NOTE: With `-march=x86-64-v3` GCC 13 generates wrong code for functions that
+#       call the plugin. Those calls use the `ms_abi` calling convention, for
+#       which the stack pointer is moved down and up again. A value the function
+#       had saved on the stack is then read 32 bytes below its actual location,
+#       from memory that belongs to the plugin. Reserving that space once per
+#       function avoids moving the stack pointer. Distribution packages that are
+#       built with the user's own compiler flags can run into this.
+#
+#       https://github.com/robbert-vdh/yabridge/issues/547
+wine_64bit_compiler_options = wine_compiler_options + [
+  '-m64',
+  '-maccumulate-outgoing-args',
+]
 
 # Enable addition assertions on the STL containers during debug builds. Meson
 # has a `cpp_debugstl` option, but it's nicer having this automatically tied to
