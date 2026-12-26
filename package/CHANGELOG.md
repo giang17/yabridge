@@ -19,6 +19,8 @@ Install and verify: at the end.
   editor was closed right after opening.
 - VST2, VST3 and CLAP: the host is told when an editor cannot be opened, and the reason is logged.
   Without an X11 window from Wine the plugin host ended, and REAPER with it (upstream issue 552).
+- VST2: a request of the host that arrives after the plugin was closed is answered without calling the
+  plugin. REAPER, which polls plugins all the time, ended now and then when Serum was removed.
 - The threads for calls that the other side may answer with calls of its own are reused. A test
   plugin needed 236 ms for 1500 `performEdit()` calls in REAPER and now needs about 30 ms. Omnisphere 3
   was reported to freeze for about 10 seconds when a patch is selected (upstream issue 523); it was not
