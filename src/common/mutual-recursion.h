@@ -18,6 +18,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <condition_variable>
 #include <functional>
 #include <future>
 #include <list>
@@ -27,12 +28,127 @@
 #include <type_traits>
 #include <vector>
 
+#include <sched.h>
+
 #ifdef __WINE__
 #include "../wine-host/use-linux-asio.h"
 #endif
 #include <asio/dispatch.hpp>
 #include <asio/io_context.hpp>
 #include <asio/post.hpp>
+
+/**
+ * A pool of threads that run one function at a time while the calling thread
+ * does something else. Used by `MutualRecursionHelper::fork()`. Plugins can call
+ * functions like `IComponentHandler::performEdit()` more than a thousand times
+ * in a row, and starting a new thread for every call takes a lot more time than
+ * the call itself.
+ *
+ * New threads inherit the scheduling policy and priority of the thread that
+ * creates them. Because of that a thread is only reused for callers with the
+ * same policy and priority as the thread that created it.
+ *
+ * @tparam Thread The thread implementation to use, see `MutualRecursionHelper`.
+ */
+template <typename Thread>
+class WorkerPool {
+    class Worker {
+       public:
+        Worker(int policy, int priority)
+            : policy_(policy), priority_(priority), thread_([this]() {
+                  std::unique_lock lock(mutex_);
+                  while (true) {
+                      condition_.wait(lock, [&]() { return task_ || stop_; });
+                      if (!task_) {
+                          return;
+                      }
+
+                      lock.unlock();
+                      task_();
+                      lock.lock();
+
+                      task_ = nullptr;
+                      condition_.notify_all();
+                  }
+              }) {}
+
+        /**
+         * The thread is joined when `thread_` is destroyed after this.
+         */
+        ~Worker() noexcept {
+            std::lock_guard lock(mutex_);
+            stop_ = true;
+            condition_.notify_all();
+        }
+
+        Worker(const Worker&) = delete;
+        Worker& operator=(const Worker&) = delete;
+
+        void start(std::function<void()> task) {
+            std::lock_guard lock(mutex_);
+            task_ = std::move(task);
+            condition_.notify_all();
+        }
+
+        void wait() {
+            std::unique_lock lock(mutex_);
+            condition_.wait(lock, [&]() { return !task_; });
+        }
+
+        const int policy_;
+        const int priority_;
+
+       private:
+        std::mutex mutex_;
+        std::condition_variable condition_;
+        std::function<void()> task_;
+        bool stop_ = false;
+
+        // This needs to be last because the thread uses the fields above
+        Thread thread_;
+    };
+
+   public:
+    /**
+     * Run `task` on one of the threads and `meanwhile` on this thread. Returns
+     * when both are done.
+     */
+    template <std::invocable F, std::invocable G>
+    void run(F& task, G&& meanwhile) {
+        const int policy = sched_getscheduler(0);
+        sched_param params{};
+        sched_getparam(0, &params);
+
+        std::unique_ptr<Worker> worker;
+        {
+            std::lock_guard lock(idle_workers_mutex_);
+            const auto idle_worker = std::find_if(
+                idle_workers_.begin(), idle_workers_.end(),
+                [&](const auto& worker) {
+                    return worker->policy_ == policy &&
+                           worker->priority_ == params.sched_priority;
+                });
+            if (idle_worker != idle_workers_.end()) {
+                worker = std::move(*idle_worker);
+                idle_workers_.erase(idle_worker);
+            }
+        }
+        if (!worker) {
+            worker = std::make_unique<Worker>(policy, params.sched_priority);
+        }
+
+        worker->start(std::ref(task));
+        meanwhile();
+        worker->wait();
+
+        std::lock_guard lock(idle_workers_mutex_);
+        idle_workers_.push_back(std::move(worker));
+    }
+
+   private:
+    std::vector<std::unique_ptr<Worker>> idle_workers_;
+    std::mutex idle_workers_mutex_;
+};
 
 /**
  * A helper to allow mutually recursive calling sequences with remote function
@@ -46,7 +162,7 @@
  * original function call return. The issue here is that all of those function
  * calls have to be handled from both the plugin's and the host's GUI thread.
  * This helper lets you perform (potentially) mutually recursive function calls
- * where we'll spawn a new thread to do the blocking socket operations, and it
+ * where another thread does the blocking socket operations, and it
  * also lets you handle (potentially) mutually recursive function calls by
  * executing those on the original calling thread that initiated the mutually
  * recursive call sequence. For illustration, this looks like this:
@@ -57,7 +173,7 @@
  * thread 2:            \-----waiting for fn() to return-----/
  * ```
  *
- * Here `fork(fn)` will call the function `fn` on a new thread (which presumably
+ * Here `fork(fn)` will call the function `fn` on another thread (which presumably
  * does some blocking socket operations), and `handle(foo)` will call `foo()` on
  * the thread that originally called `fork(fn)`. If the function passed to
  * `handle()` also calls `fork()` (or more likely, the function pass to
@@ -72,7 +188,7 @@ template <typename Thread>
 class MutualRecursionHelper {
    public:
     /**
-     * Run `fn` from a new thread, during calls to `handle()` and
+     * Run `fn` from another thread, during calls to `handle()` and
      * `maybe_handle()` on this thread. See the docstring on
      * `MutualRecursionHelper` for more information on this mechanism.
      *
@@ -112,7 +228,7 @@ class MutualRecursionHelper {
         // We will call the function from another thread so we can handle calls
         // to `handle()`/`maybe_handle()` from this thread
         std::promise<Result> response_promise{};
-        Thread sending_thread([&]() {
+        auto send = [&]() {
             const Result response = fn();
 
             // Stop accepting additional work to be run from the calling thread
@@ -127,11 +243,11 @@ class MutualRecursionHelper {
                 mutual_recursion_contexts_.end(), current_io_context));
 
             response_promise.set_value(response);
-        });
+        };
 
         // Accept work from the other thread until we receive a response, at
         // which point the context will be stopped
-        current_io_context->run();
+        workers_.run(send, [&]() { current_io_context->run(); });
 
         return response_promise.get_future().get();
     }
@@ -253,4 +369,9 @@ class MutualRecursionHelper {
      */
     std::vector<std::shared_ptr<asio::io_context>> mutual_recursion_contexts_;
     std::mutex mutual_recursion_contexts_mutex_;
+
+    /**
+     * The threads `fork()` calls its functions on.
+     */
+    WorkerPool<Thread> workers_;
 };
