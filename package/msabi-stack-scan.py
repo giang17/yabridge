@@ -15,7 +15,8 @@ for path in sys.argv[1:]:
         m = re.match(r"[0-9a-f]+ <(.*)>:$", l)
         if m: cur = (m[1], []); funcs.append(cur); continue
         t = l.rstrip("\n").split("\t")
-        if len(t) > 1 and cur: cur[1].append((t[0].strip(), re.sub(r"\s+", " ", t[1]).strip()))
+        if len(t) > 1 and cur:   # binutils before 2.37 print callq, retq, addq ...
+            cur[1].append((t[0].strip(), re.sub(r"^(call|ret|leave|add|sub|push|pop)q\b", r"\1", re.sub(r"\s+", " ", t[1]).strip())))
     n, hits = 0, []
     for name, c in funcs:
         for k, (_, i) in enumerate(c):
@@ -34,6 +35,7 @@ for path in sys.argv[1:]:
                 if re.match(r"(call|j\w+|ret|push|pop|(add|sub) .*%rsp$)", x): break
                 if re.search(r"-0x[0-9a-f]+\(%rsp\),%", x) and not x.startswith("lea"): hits.append(("B", a, x, name))
     a = sum(h[0] == "A" for h in hits)
+    if not any(len(c) for _, c in funcs): sys.exit("%s: objdump shows no code" % path)
     print("%s: %d ms_abi calls, A %d, B %d" % (path, n, a, len(hits) - a)); bad |= bool(hits)
     for h in hits[:12]: print("   ", h[0], h[1], h[2], " in", h[3][:150])
 sys.exit(bad)
