@@ -17,13 +17,23 @@
 #include "process.h"
 
 #include <cassert>
+#include <chrono>
 #include <iostream>
+#include <thread>
 
 #include <dlfcn.h>
 #include <spawn.h>
 #include <sys/wait.h>
 
 namespace fs = ghc::filesystem;
+
+using namespace std::literals::chrono_literals;
+
+/**
+ * How long a process gets to exit after `Process::Handle::terminate()` has sent
+ * it a `SIGINT`, before it is sent a `SIGKILL`.
+ */
+constexpr std::chrono::steady_clock::duration terminate_timeout = 3s;
 
 bool pid_running(pid_t pid) {
     // In theory you could `kill(0)` a process to check if it's still active,
@@ -230,6 +240,21 @@ void Process::Handle::detach() noexcept {
 
 void Process::Handle::terminate() const noexcept {
     kill(pid_, SIGINT);
+
+    // This runs while the host unloads the plugin, so a process that gets stuck
+    // while it's exiting must not be able to block the host
+    const auto deadline = std::chrono::steady_clock::now() + terminate_timeout;
+    while (std::chrono::steady_clock::now() < deadline) {
+        // This also returns a nonzero value if the process has already been
+        // reaped
+        if (waitpid(pid_, nullptr, WNOHANG) != 0) {
+            return;
+        }
+
+        std::this_thread::sleep_for(5ms);
+    }
+
+    kill(pid_, SIGKILL);
     wait();
 }
 

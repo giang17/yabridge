@@ -39,6 +39,21 @@ static const std::string host_name = "yabridge host version " +
     ;
 
 /**
+ * Terminates the process without running any of the plugin's code. The native
+ * plugin library sends us a `SIGINT` after it has closed the sockets, and Wine
+ * calls the console control handlers when that happens. The default handler
+ * exits the process normally. That first ends all other threads, including the
+ * one that would have called `TerminateProcess()`, and then runs the plugin's
+ * static destructors. Kontakt 8 waits for another thread in one of those, so
+ * the process would never exit.
+ */
+static BOOL WINAPI terminate_on_control_event(DWORD /*event*/) {
+    TerminateProcess(GetCurrentProcess(), 0);
+
+    return TRUE;
+}
+
+/**
  * This is the universal plugin host application. This can either load an
  * individual plugin, or spawn a group host server This can either load a
  * plugin, or spawn a group host server.
@@ -134,6 +149,10 @@ int YABRIDGE_EXPORT
         const std::string plugin_location(argv[2]);
         const std::string socket_endpoint_path(argv[3]);
         const pid_t parent_pid = std::stoi(argv[4]);
+
+        // Group host processes are never sent a signal by the native plugin
+        // library, they exit by themselves
+        SetConsoleCtrlHandler(terminate_on_control_event, TRUE);
 
         std::cerr << "Preparing to load " << plugin_type_to_string(plugin_type)
                   << " plugin at '" << plugin_location << "'" << std::endl;

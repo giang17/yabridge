@@ -178,8 +178,9 @@ class Process {
         void detach() noexcept;
 
         /**
-         * Forcefully terminate the process by sending `SIGKILL`. Will reap the
-         * process zombie after sending the signal.
+         * Terminate the process by sending `SIGINT`, and forcefully terminate it
+         * using `SIGKILL` if it's still there after three seconds. Will reap the
+         * process zombie.
          */
         void terminate() const noexcept;
 
