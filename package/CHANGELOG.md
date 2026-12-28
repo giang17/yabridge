@@ -4,6 +4,32 @@ The first paragraph of an entry is what the GitHub feed shows of the release tex
 characters). What upstream changed is described in the `CHANGELOG.md` of the root directory.
 `.github/workflows/release.yml` takes the text of a new release from here.
 
+## [5.1.1-giang17.3]
+
+REAPER ends when it is closed with Kontakt 8 loaded. Before, it often kept running
+until the plugin host was killed.
+
+Install and verify: at the end.
+
+**Changes since 5.1.1-giang17.2**
+
+- VST2, VST3 and CLAP: the plugin host ends at once when the DAW unloads the plugin, and the DAW waits
+  at most three seconds for it. Before, Wine could still run the plugin's own exit code, and
+  Kontakt 8 can wait there forever because all its other threads have already ended. REAPER did not end
+  in 9 of 15 runs with Kontakt 8, and ended in all 9 runs with this change. Ardour's plugin scanner hung
+  with Kontakt 8 in 1 of 4 runs, and in none of 4 with this change.
+  The approach is the one of [vstenv](https://github.com/dguedry/vstenv). Bitwig Studio was not tested
+  with this change.
+
+**Known problems, not solved by this change**
+
+- u-he Filterscape and ACE can end or stand still in REAPER when their editor is opened; seen on a
+  virtual display without a GPU.
+- u-he Diva can end its plugin host when several DAWs load it at the same time.
+
+The package is installed as before and has the same requirements, see the entry of 5.1.1-giang17.1 and
+the [start page](https://github.com/giang17/yabridge#getting-it).
+
 ## [5.1.1-giang17.2]
 
 REAPER no longer hangs with u-he Diva (VST3), a DAW goes on when an editor cannot be opened, and

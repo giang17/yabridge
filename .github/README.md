@@ -35,8 +35,8 @@ everything in it: the libraries, the plugin hosts for 64-bit and 32-bit plugins,
 It needs glibc 2.30 or newer (Ubuntu 20.04, Debian 11) and Wine.
 
 ```shell
-tar -xf yabridge-5.1.1-giang17.2-x86_64.tar.xz
-./yabridge-5.1.1-giang17.2-x86_64/install.sh
+tar -xf yabridge-5.1.1-giang17.3-x86_64.tar.xz
+./yabridge-5.1.1-giang17.3-x86_64/install.sh
 ```
 
 `install.sh` puts it into `~/.local/share/yabridge`, where yabridge and yabridgectl look for it. Run
