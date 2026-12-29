@@ -25,6 +25,9 @@ and its messages link to this repository.
 | The 64-bit plugin host is built with `-maccumulate-outgoing-args` ([upstream issue 547](https://github.com/robbert-vdh/yabridge/issues/547)) | Kilohearts VST3 plugins crashed or hung while loading when yabridge was built with `-march=x86-64-v3` |
 | The threads for calls that the other side may answer with calls of its own are reused ([upstream issue 523](https://github.com/robbert-vdh/yabridge/issues/523)) | VST3: 1500 `performEdit()` calls in a row took 236 ms and now take about 30 ms. Omnisphere 3 was reported to freeze for about 10 seconds when a patch is selected |
 | VST2, VST3 and CLAP: the plugin host ends at once when the DAW unloads the plugin, and the DAW waits at most three seconds for it. The approach is the one of [vstenv](https://github.com/dguedry/vstenv) | REAPER often kept running after it was closed with Kontakt 8 loaded |
+| VST3: `setState()` and `getState()` of `IComponent` and `IEditController` are told apart (from [Cabinet](https://github.com/Mark12870/cabinet) by Marek Ryšavý) | REAPER: Kontakt 6 and 8 opened empty and silent from projects saved on Windows |
+| VST3: the audio buffers are set up again when only the bus layout changes (from [upstream pull request 555](https://github.com/robbert-vdh/yabridge/pull/555) by esazhin) | Kontakt 8 could make yabridge read past the end of a list while a project loads |
+| Long plugin names are shortened in socket paths (from Cabinet by Marek Ryšavý, [upstream issue 387](https://github.com/robbert-vdh/yabridge/issues/387)) | Plugins with a name of about 40 characters or more did not load |
 
 [All differences as a diff](https://github.com/robbert-vdh/yabridge/compare/master...giang17:yabridge:master)
 
