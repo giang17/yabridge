@@ -4,6 +4,40 @@ The first paragraph of an entry is what the GitHub feed shows of the release tex
 characters). What upstream changed is described in the `CHANGELOG.md` of the root directory.
 `.github/workflows/release.yml` takes the text of a new release from here.
 
+## [5.1.1-giang17.4]
+
+Kontakt keeps its instruments when REAPER for Linux opens a project saved with REAPER for Windows,
+and plugins with long names load.
+
+Install and verify: at the end.
+
+**Changes since 5.1.1-giang17.3**
+
+- VST3: `setState()` and `getState()` of `IComponent` and `IEditController` are told apart. A project saved
+  with REAPER for Windows holds an empty controller state for Kontakt. yabridge passed it on as the
+  state of the whole plugin, and Kontakt dropped the instrument it had just loaded. Tested with
+  projects from REAPER for Windows for Kontakt 6, which plays again, and Kontakt 7, which keeps its
+  state, and with a Kontakt 8 project whose controller state was emptied, which plays again. The change is
+  from [Cabinet](https://github.com/Mark12870/cabinet) by Marek Ryšavý.
+- VST3: the audio buffers are set up again when only the bus layout changes and the total size stays the
+  same (from upstream pull request 555 by esazhin). In a build with bounds checks, REAPER ended without
+  this change when Kontakt 8 loaded a state of Kontakt 6.
+- VST2, VST3 and CLAP: long plugin names are shortened in socket paths (from Cabinet by Marek Ryšavý,
+  upstream issue 387). With a name of 45 characters, Dexed (VST3) did not load ("File name too long") and now does.
+
+Projects saved with this release hold an empty controller state for Kontakt, as on Windows. An older
+yabridge opens Kontakt empty from them.
+
+**Known problems, not solved by these changes**
+
+- A VST3 plugin with umlauts in its file name does not load.
+- u-he Filterscape and ACE can end or stand still in REAPER when their editor is opened; seen on a
+  virtual display without a GPU.
+- u-he Diva can end its plugin host when several DAWs load it at the same time.
+
+The package is installed as before and has the same requirements, see the entry of 5.1.1-giang17.1 and
+the [start page](https://github.com/giang17/yabridge#getting-it).
+
 ## [5.1.1-giang17.3]
 
 REAPER ends when it is closed with Kontakt 8 loaded. Before, it often kept running
