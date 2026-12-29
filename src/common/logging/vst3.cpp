@@ -120,8 +120,9 @@ bool Vst3Logger::log_request(bool is_host_plugin,
 bool Vst3Logger::log_request(bool is_host_plugin,
                              const Vst3PluginProxy::SetState& request) {
     return log_request_base(is_host_plugin, [&](auto& message) {
-        message << request.instance_id
-                << ": {IComponent,IEditController}::setState(state = "
+        message << request.instance_id << ": "
+                << (request.edit_controller ? "IEditController" : "IComponent")
+                << "::setState(state = "
                 << format_bstream(request.state) << ")";
     });
 }
@@ -129,8 +130,9 @@ bool Vst3Logger::log_request(bool is_host_plugin,
 bool Vst3Logger::log_request(bool is_host_plugin,
                              const Vst3PluginProxy::GetState& request) {
     return log_request_base(is_host_plugin, [&](auto& message) {
-        message << request.instance_id
-                << ": {IComponent,IEditController}::getState(state = "
+        message << request.instance_id << ": "
+                << (request.edit_controller ? "IEditController" : "IComponent")
+                << "::getState(state = "
                 << format_bstream(request.state) << ")";
     });
 }

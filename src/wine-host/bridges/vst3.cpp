@@ -235,9 +235,11 @@ void Vst3Bridge::run() {
                         get_instance(request.instance_id);
 
                     // This same function is defined in both `IComponent` and
-                    // `IEditController`, so the host is calling one or the
-                    // other
-                    if (instance.interfaces.component) {
+                    // `IEditController`. An object implementing both may give
+                    // them different meanings, so call the one the host called
+                    if (instance.interfaces.component &&
+                        !(request.edit_controller &&
+                          instance.interfaces.edit_controller)) {
                         return instance.interfaces.component->setState(
                             &request.state);
                     } else {
@@ -258,9 +260,12 @@ void Vst3Bridge::run() {
                             get_instance(request.instance_id);
 
                         // This same function is defined in both `IComponent`
-                        // and `IEditController`, so the host is calling one or
-                        // the other
-                        if (instance.interfaces.component) {
+                        // and `IEditController`. An object implementing both
+                        // may give them different meanings, so call the one
+                        // the host called
+                        if (instance.interfaces.component &&
+                            !(request.edit_controller &&
+                              instance.interfaces.edit_controller)) {
                             return instance.interfaces.component->getState(
                                 &request.state);
                         } else {

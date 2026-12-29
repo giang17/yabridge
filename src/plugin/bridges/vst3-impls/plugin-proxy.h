@@ -121,8 +121,8 @@ class Vst3PluginProxyImpl : public Vst3PluginProxy {
                                    int32 index,
                                    TBool state) override;
     tresult PLUGIN_API setActive(TBool state) override;
-    tresult PLUGIN_API setState(Steinberg::IBStream* state) override;
-    tresult PLUGIN_API getState(Steinberg::IBStream* state) override;
+    tresult component_set_state(Steinberg::IBStream* state) override;
+    tresult component_get_state(Steinberg::IBStream* state) override;
 
     // From `IConnectionPoint`
     tresult PLUGIN_API connect(IConnectionPoint* other) override;
@@ -131,9 +131,8 @@ class Vst3PluginProxyImpl : public Vst3PluginProxy {
 
     // From `IEditController`
     tresult PLUGIN_API setComponentState(Steinberg::IBStream* state) override;
-    // `IEditController` also contains `getState()` and `setState()`  functions.
-    // These are identical to those defiend in `IComponent` and they're thus
-    // handled in in the same function.
+    tresult edit_controller_set_state(Steinberg::IBStream* state) override;
+    tresult edit_controller_get_state(Steinberg::IBStream* state) override;
     int32 PLUGIN_API getParameterCount() override;
     tresult PLUGIN_API
     getParameterInfo(int32 paramIndex,
@@ -398,6 +397,14 @@ class Vst3PluginProxyImpl : public Vst3PluginProxy {
     Steinberg::FUnknownPtr<Steinberg::Vst::IUnitHandler2> unit_handler_2_;
 
    private:
+    /**
+     * Pass `{IComponent,IEditController}::setState()` and `getState()` to the
+     * Wine plugin host, together with which of the two interfaces the host
+     * called them on.
+     */
+    tresult set_state(Steinberg::IBStream* state, bool edit_controller);
+    tresult get_state(Steinberg::IBStream* state, bool edit_controller);
+
     /**
      * Query information for all of the plugin's parameters and writes the
      * results to `function_result_cache_` if necessary. Otherwise does nothing.

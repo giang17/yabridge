@@ -431,10 +431,17 @@ tresult PLUGIN_API Vst3PluginProxyImpl::setActive(TBool state) {
     return response.result;
 }
 
-tresult PLUGIN_API Vst3PluginProxyImpl::setState(Steinberg::IBStream* state) {
+tresult Vst3PluginProxyImpl::component_set_state(Steinberg::IBStream* state) {
+    return set_state(state, false);
+}
+
+tresult Vst3PluginProxyImpl::component_get_state(Steinberg::IBStream* state) {
+    return get_state(state, false);
+}
+
+tresult Vst3PluginProxyImpl::set_state(Steinberg::IBStream* state,
+                                       bool edit_controller) {
     if (state) {
-        // Since both interfaces contain this function, this is used for both
-        // `IComponent::setState()` as well as `IEditController::setState()`
         // NOTE: This will likely be called from the GUI thread, and some
         //       plugins will try to resize as part of setting their new state.
         //       That `IPlugFrame::resizeView()` _also_ has to be handled on the
@@ -443,6 +450,7 @@ tresult PLUGIN_API Vst3PluginProxyImpl::setState(Steinberg::IBStream* state) {
         //       performed from the GUI thread.
         return bridge_.send_mutually_recursive_message(
             Vst3PluginProxy::SetState{.instance_id = instance_id(),
+                                      .edit_controller = edit_controller,
                                       .state = state});
     } else {
         bridge_.logger_.log(
@@ -452,10 +460,9 @@ tresult PLUGIN_API Vst3PluginProxyImpl::setState(Steinberg::IBStream* state) {
     }
 }
 
-tresult PLUGIN_API Vst3PluginProxyImpl::getState(Steinberg::IBStream* state) {
+tresult Vst3PluginProxyImpl::get_state(Steinberg::IBStream* state,
+                                       bool edit_controller) {
     if (state) {
-        // Since both interfaces contain this function, this is used for both
-        // `IComponent::getState()` as well as `IEditController::getState()`
         // NOTE: This will likely be called from the GUI thread, if the plugin
         //       somehow ends up sending a resize while this happens, we should
         //       end up in a deadlock. Normally this wouldn't be an issue, but
@@ -465,7 +472,9 @@ tresult PLUGIN_API Vst3PluginProxyImpl::getState(Steinberg::IBStream* state) {
         //       calls.
         const GetStateResponse response =
             bridge_.send_mutually_recursive_message(Vst3PluginProxy::GetState{
-                .instance_id = instance_id(), .state = state});
+                .instance_id = instance_id(),
+                .edit_controller = edit_controller,
+                .state = state});
 
         assert(response.state.write_back(state) == Steinberg::kResultOk);
 
@@ -625,6 +634,16 @@ Vst3PluginProxyImpl::setComponentState(Steinberg::IBStream* state) {
             "'IEditController::setComponentState()'");
         return Steinberg::kInvalidArgument;
     }
+}
+
+tresult Vst3PluginProxyImpl::edit_controller_set_state(
+    Steinberg::IBStream* state) {
+    return set_state(state, true);
+}
+
+tresult Vst3PluginProxyImpl::edit_controller_get_state(
+    Steinberg::IBStream* state) {
+    return get_state(state, true);
 }
 
 int32 PLUGIN_API Vst3PluginProxyImpl::getParameterCount() {

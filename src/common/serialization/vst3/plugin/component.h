@@ -294,14 +294,18 @@ class YaComponent : public Steinberg::Vst::IComponent {
 
     virtual tresult PLUGIN_API setActive(TBool state) override = 0;
 
-    // `setState()` and `getState()` are defiend in both `IComponent` and
-    // `IEditController`. Since an object can only ever implement one or the
-    // other, the messages for calling either are defined directly on
-    // `Vst3PluginProxy`.
-    virtual tresult PLUGIN_API
-    setState(Steinberg::IBStream* state) override = 0;
-    virtual tresult PLUGIN_API
-    getState(Steinberg::IBStream* state) override = 0;
+    // `setState()` and `getState()` are defined in both `IComponent` and
+    // `IEditController`, and a single object may implement both with different
+    // meanings. Each interface forwards to its own function so the proxy can
+    // tell them apart. The messages are defined on `Vst3PluginProxy`.
+    tresult PLUGIN_API setState(Steinberg::IBStream* state) override {
+        return component_set_state(state);
+    }
+    tresult PLUGIN_API getState(Steinberg::IBStream* state) override {
+        return component_get_state(state);
+    }
+    virtual tresult component_set_state(Steinberg::IBStream* state) = 0;
+    virtual tresult component_get_state(Steinberg::IBStream* state) = 0;
 
    protected:
     ConstructArgs arguments_;
