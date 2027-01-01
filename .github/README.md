@@ -67,6 +67,11 @@ export WINELOADER=/opt/wine-d2d1-dcomp-<version>/bin/wine
 reaper
 ```
 
+An `export` in `.bashrc` only reaches programs started from a terminal. For a DAW started from the
+desktop menu, set the variable in its menu entry: `Exec=env WINELOADER=<path>/bin/wine reaper`. Without
+it yabridge uses the `wine` in `PATH` and shows no message; the log names it as `wine version` when the
+DAW runs with `YABRIDGE_DEBUG_FILE=/tmp/yabridge.log`.
+
 yabridge uses the Wine prefix a plugin is installed in. Use the same Wine to install the plugins:
 another version updates the prefix when it is started there. The builds of giang17/wine have no 32-bit
 Unix part, so only 64-bit plugins work with them.
